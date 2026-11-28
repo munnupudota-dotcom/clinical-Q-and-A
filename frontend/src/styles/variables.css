@@ -1,0 +1,104 @@
+:root {
+  /* ClinicalQA - Premium Healthcare Theme */
+  --primary: #087E8B;
+  --primary-hover: #066875;
+  --primary-light: #E5F5F5;
+  --primary-soft: #E6F4F5;
+  --accent: #19A7A1;
+
+  --bg-app: #F4F7FB;
+  --bg: #FFFFFF;
+  --bg-surface: #FFFFFF;
+  --bg-elevated: #FFFFFF;
+  --bg-subtle: #F7F9FC;
+  --bg-secondary: #F7F9FC;
+  --bg-primary: #E8F2F8;
+  --bg-glass: rgba(255,255,255,.88);
+  --bg-sidebar: #142B45;
+
+  --text: #172B4D;
+  --text-main: #172B4D;
+  --text-primary: #172B4D;
+  --text-secondary: #52657D;
+  --text-muted: #71839A;
+  --text-tertiary: #8493A7;
+  --text-light: #94A3B8;
+
+  --border: #E2EAF2;
+  --border-color: #E2EAF2;
+  --border-strong: #CBD7E4;
+
+  --success: #15966B;
+  --success-bg: #E5F7EF;
+  --warning: #D18A20;
+  --warning-bg: #FFF5DF;
+  --danger: #D94B55;
+  --danger-bg: #FDEBED;
+  --info: #2779BD;
+  --info-bg: #E8F3FC;
+
+  --teal-200: #BDEBE7;
+  --teal-500: #19A7A1;
+  --teal-600: #087E8B;
+  --teal-700: #066875;
+  --teal-900: #123D48;
+
+  --accent-bg: #E5F5F5;
+  --accent-border: #9DD9D6;
+  --social-bg: #F3F6FA;
+
+  --shadow-xs: 0 1px 2px rgba(20,43,69,.04);
+  --shadow-sm: 0 2px 8px rgba(20,43,69,.05);
+  --shadow-md: 0 8px 24px rgba(20,43,69,.08);
+  --shadow-lg: 0 16px 40px rgba(20,43,69,.12);
+  --shadow-glow: 0 0 0 3px rgba(8,126,139,.12);
+  --shadow: 0 8px 24px rgba(20,43,69,.08);
+
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius: 10px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+  --radius-xl: 24px;
+  --radius-full: 999px;
+
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --font-normal: 400;
+  --font-medium: 500;
+  --font-semibold: 600;
+  --font-bold: 700;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 18px;
+  --text-xl: 22px;
+  --text-2xl: 28px;
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.55;
+  --leading-relaxed: 1.7;
+  --tracking-tight: -0.025em;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --content-max-width: 1440px;
+  --duration-fast: 150ms;
+  --duration-slow: 250ms;
+  --ease-out: cubic-bezier(.2,.8,.2,1);
+  --ease-in-out: ease-in-out;
+  --transition: all .2s ease;
+}

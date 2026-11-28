@@ -1,0 +1,49 @@
+.env
+.env.*
+!.env.example
+
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+node_modules/
+dist/
+build/
+
+.DS_Store
+.idea/
+.vscode/
+
+*.db
+*.sqlite
+*.sqlite3
+
+uploads/
+data/vectors/
+*.index
+*.pkl
+
+
+# Patient data and local backups
+backend/data/
+backend/backups/
+backend/*.db
+backend/*.sqlite
+backend/*.sqlite3
+
+# Secrets
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+
+# Python environments
+**/venv/
+**/.venv/
+
+# Generated files
+**/__pycache__/
+**/*.pyc

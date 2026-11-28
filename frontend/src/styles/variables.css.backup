@@ -1,0 +1,34 @@
+:root {
+  /* Apollo-inspired Palette */
+  --primary: #005A9C;        /* Deep Trustworthy Blue */
+  --primary-light: #E6F0F9;  /* Light Blue background */
+  --primary-hover: #004A80;
+  --accent: #E31837;         /* Apollo Red for highlights */
+  
+  /* Neutrals */
+  --bg-app: #F5F8FA;         /* Very soft blue-grey background */
+  --bg-surface: #FFFFFF;     /* Pure white cards */
+  --bg-sidebar: #FFFFFF;
+  
+  /* Text */
+  --text-main: #1A2B3C;
+  --text-muted: #5A6B7C;
+  --text-light: #8E9EAB;
+  
+  /* Borders & Shadows */
+  --border-color: #E2E8F0;
+  --shadow-sm: 0 1px 3px rgba(0, 90, 156, 0.08);
+  --shadow-md: 0 4px 12px rgba(0, 90, 156, 0.08);
+  --shadow-lg: 0 12px 24px rgba(0, 90, 156, 0.12);
+  
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  
+  /* Font */
+  --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  
+  /* Transitions */
+  --transition: all 0.2s ease-in-out;
+}

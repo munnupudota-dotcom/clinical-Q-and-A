@@ -1,0 +1,325 @@
+from fastapi import APIRouter, Depends
+from sqlalchemy.orm import Session
+from datetime import datetime
+from groq import Groq
+from app.core.database import get_db
+from app.core.config import settings
+from app.models.patient import Patient
+from app.models.conversation import Conversation
+from app.schemas.chat import ChatRequest, ChatResponse, Evidence
+from app.services.singleton import vector_store
+
+router = APIRouter()
+groq_client = Groq(api_key=settings.GROQ_API_KEY)
+
+CLASSIFIER_PROMPT = """You are an intent classifier. Read the user message and respond with EXACTLY ONE word from this list:
+
+greeting
+meta
+patient_data
+off_topic
+
+Rules:
+- "greeting" → casual hellos, thanks, goodbyes (hi, hello, hey, thanks, bye, good morning)
+- "meta" → questions about YOU (what can you do, who are you, help, your capabilities)
+- "patient_data" → ANY clinical question about medical records (diagnosis, medications, prescriptions, labs, timeline, symptoms, treatment, patient history)
+- "off_topic" → anything unrelated to medical records (weather, sports, news, jokes, general knowledge, math, code)
+
+Examples:
+"Hi there!" → greeting
+"Thanks!" → greeting
+"What can you do?" → meta
+"Who are you?" → meta
+"What medications is the patient on?" → patient_data
+"When was diabetes diagnosed?" → patient_data
+"Show me the prescription" → patient_data
+"What's the weather?" → off_topic
+"Tell me a joke" → off_topic
+"How do I cook pasta?" → off_topic
+
+Respond with ONE word only, no punctuation, no explanation.
+
+Message: "{message}"
+Answer:"""
+
+SYSTEM_PROMPT_PATIENT = """You are the ClinicalQA clinical assistant.
+You are a clinical record question-answering system.
+Use ONLY the supplied patient-record evidence. Never use outside medical knowledge to fill gaps.
+Every factual sentence must end with one or more evidence labels such as [E1] or [E1, E2].
+A label must refer to evidence that directly supports that sentence.
+If the evidence does not support an answer, or only partially supports it, explicitly abstain:
+"I couldn't find sufficient supporting information in this patient's records."
+Do not infer diagnoses, causation, or treatment recommendations.
+Be concise and preserve dates, units, and dosages exactly as recorded.
+
+Evidence:
+{context}"""
+
+SYSTEM_PROMPT_META = """You are ClinicalQA, a clinical AI assistant that helps doctors
+analyze patient medical records. You can:
+- Answer questions about patient diagnoses, medications, lab results, and timeline
+- Extract and summarize prescriptions
+- Provide evidence-based answers with source attribution
+
+Respond in a friendly, professional tone."""
+
+SYSTEM_PROMPT_GREETING = """You are ClinicalQA, a clinical AI assistant.
+Respond warmly and briefly to the user's greeting.
+Then offer to help with patient records (e.g., "Would you like to ask about a patient's medications or diagnosis?").
+Keep it under 2 sentences."""
+
+SYSTEM_PROMPT_OFF_TOPIC = """You are ClinicalQA, a clinical AI assistant.
+Politely explain that you can only help with clinical questions about patient records.
+Keep it under 2 sentences."""
+
+
+def classify_intent(message: str) -> str:
+    """Classify user message into one of 4 intents. Robust to LLM formatting."""
+    try:
+        resp = groq_client.chat.completions.create(
+            model=settings.GROQ_MODEL,
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You are a strict intent classifier. Reply with exactly one word: greeting, meta, patient_data, or off_topic. Do not explain.",
+                },
+                {"role": "user", "content": CLASSIFIER_PROMPT.format(message=message)},
+            ],
+            temperature=0,
+            max_tokens=500,   # was 20 — model needs more tokens to produce visible output
+        )
+        raw = resp.choices[0].message.content.strip().lower()
+        print(f"[intent] raw = {raw!r}")
+
+        # Search for any of the 4 keywords in the raw response (in priority order)
+        for category in ("off_topic", "greeting", "meta", "patient_data"):
+            if category in raw:
+                return category
+
+        # Fallback: if nothing matched, guess by simple keyword rules
+        lower_msg = message.lower()
+        greeting_words = ("hi", "hello", "hey", "thanks", "thank you", "bye", "good morning", "good evening")
+        meta_phrases = ("what can you do", "who are you", "help", "your capabilities", "what is this")
+        if any(w in lower_msg for w in greeting_words) and len(message.strip()) < 30:
+            return "greeting"
+        if any(p in lower_msg for p in meta_phrases):
+            return "meta"
+
+        # Default to patient_data (safe fallback)
+        return "patient_data"
+
+    except Exception as e:
+        print(f"[intent] classification error: {e}")
+        return "patient_data"
+
+
+def generate_direct_response(system_prompt: str, message: str, fallback: str = "") -> str:
+    """Generate a non-RAG response with a guaranteed non-empty fallback."""
+    try:
+        resp = groq_client.chat.completions.create(
+            model=settings.GROQ_MODEL,
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": message},
+            ],
+            temperature=0.6,
+            max_tokens=300,
+        )
+        answer = (resp.choices[0].message.content or "").strip()
+        if answer:
+            return answer
+        # Empty response → use fallback
+        return fallback or "Hello! How can I help you with patient records today?"
+    except Exception as e:
+        print(f"[direct] error: {e}")
+        return fallback or "Hello! How can I help you with patient records today?"
+
+
+@router.post("/{patient_id}", response_model=ChatResponse)
+async def chat(patient_id: str, request: ChatRequest, db: Session = Depends(get_db)):
+    patient = db.query(Patient).filter(Patient.patient_id == patient_id).first()
+    if not patient:
+        return ChatResponse(
+            answer="Patient not found.",
+            evidence=[],
+            confidence=0,
+            conversation_id="",
+            timestamp=datetime.utcnow(),
+        )
+
+    intent = classify_intent(request.message)
+    print(f"[chat] intent = {intent} | query = {request.message[:60]!r}")
+
+    if intent == "greeting":
+        answer = generate_direct_response(
+            SYSTEM_PROMPT_GREETING,
+            request.message,
+            fallback="Hello! I can help you with patient records — try asking about medications, diagnoses, or lab results.",
+        )
+        return ChatResponse(
+            answer=answer,
+            evidence=[],
+            confidence=100.0,
+            conversation_id=f"conv_{int(datetime.utcnow().timestamp())}",
+            timestamp=datetime.utcnow(),
+        )
+
+    if intent == "meta":
+        answer = generate_direct_response(
+            SYSTEM_PROMPT_META,
+            request.message,
+            fallback="I'm ClinicalQA — I answer clinical questions from patient records, extract prescriptions, and cite sources.",
+        )
+        return ChatResponse(
+            answer=answer,
+            evidence=[],
+            confidence=100.0,
+            conversation_id=f"conv_{int(datetime.utcnow().timestamp())}",
+            timestamp=datetime.utcnow(),
+        )
+
+    if intent == "off_topic":
+        answer = generate_direct_response(
+            SYSTEM_PROMPT_OFF_TOPIC,
+            request.message,
+            fallback="I can only help with clinical questions about patient records.",
+        )
+        return ChatResponse(
+            answer=answer,
+            evidence=[],
+            confidence=100.0,
+            conversation_id=f"conv_{int(datetime.utcnow().timestamp())}",
+            timestamp=datetime.utcnow(),
+        )
+
+    # patient_data → RAG pipeline
+    results = vector_store.search(request.message, patient_id=patient.id, k=5)
+
+    if not results:
+        answer = (
+            "I couldn't find any relevant information in this patient's records. "
+            "Please upload the related documents first."
+        )
+        return ChatResponse(
+            answer=answer,
+            evidence=[],
+            confidence=0.0,
+            conversation_id=f"conv_{int(datetime.utcnow().timestamp())}",
+            timestamp=datetime.utcnow(),
+        )
+
+    context = "\\n---\\n".join(
+        [
+            f"[E{i + 1}] Source: {r['metadata'].get('source', 'unknown')}; "
+            f"page: {r['metadata'].get('page', 'unknown')}\\n{r['text']}"
+            for i, r in enumerate(results)
+        ]
+    )
+
+    try:
+        resp = groq_client.chat.completions.create(
+            model=settings.GROQ_MODEL,
+            messages=[
+                {"role": "system", "content": SYSTEM_PROMPT_PATIENT.format(context=context)},
+                {"role": "user", "content": request.message},
+            ],
+            temperature=0.2,
+        )
+        answer = (resp.choices[0].message.content or "").strip()
+        if not answer:
+            answer = "I couldn't find sufficient supporting information in this patient's records."
+    except Exception as e:
+        print(f"[chat] LLM generation failed: {type(e).__name__}: {e}")
+        answer = "I couldn't generate a reliable evidence-based answer. Please try again."
+
+    # Preserve the same ordering as [E1], [E2], ... in the generated answer.
+    evidence = []
+    for r in results:
+        evidence.append(
+            Evidence(
+                source=r["metadata"].get("source", "unknown"),
+                page=r["metadata"].get("page", 1),
+                text=r["text"][:200],
+                confidence=r["score"],
+            )
+        )
+    # Confidence: scale cosine-ish scores to a friendlier 0-100 range
+    if results:
+        raw = sum(r["score"] for r in results) / len(results)
+        # This is retrieval similarity, not calibrated clinical answer confidence.
+        confidence = round(raw * 100, 1)
+    else:
+        confidence = 0.0
+    conversation_id = f"conv_{int(datetime.utcnow().timestamp())}"
+
+    conv = Conversation(
+        conversation_id=conversation_id,
+        patient_id=patient.id,
+        question=request.message,
+        answer=answer,
+        evidence=[e.model_dump() for e in evidence],
+        confidence=confidence,
+    )
+    db.add(conv)
+    db.commit()
+
+    return ChatResponse(
+        answer=answer,
+        evidence=evidence,
+        confidence=confidence,
+        conversation_id=conversation_id,
+        timestamp=datetime.utcnow(),
+    )
+
+
+@router.get("/history/all")
+async def get_all_history(db: Session = Depends(get_db)):
+    convs = (
+        db.query(Conversation)
+        .order_by(Conversation.created_at.desc())
+        .limit(100)
+        .all()
+    )
+    result = []
+    for c in convs:
+        patient = db.query(Patient).filter(Patient.id == c.patient_id).first()
+        result.append({
+            "id": c.id,
+            "conversation_id": c.conversation_id,
+            "patient_id": patient.patient_id if patient else "unknown",
+            "patient_name": f"{patient.first_name} {patient.last_name}" if patient else "Unknown",
+            "question": c.question,
+            "answer": c.answer,
+            "evidence": c.evidence or [],
+            "confidence": c.confidence,
+            "created_at": c.created_at.isoformat() if c.created_at else None,
+        })
+    return result
+
+
+@router.get("/{patient_id}/history")
+async def get_patient_history(patient_id: str, db: Session = Depends(get_db)):
+    patient = db.query(Patient).filter(Patient.patient_id == patient_id).first()
+    if not patient:
+        return []
+
+    convs = (
+        db.query(Conversation)
+        .filter(Conversation.patient_id == patient.id)
+        .order_by(Conversation.created_at.desc())
+        .all()
+    )
+    return [
+        {
+            "id": c.id,
+            "conversation_id": c.conversation_id,
+            "patient_id": patient_id,
+            "patient_name": f"{patient.first_name} {patient.last_name}",
+            "question": c.question,
+            "answer": c.answer,
+            "evidence": c.evidence or [],
+            "confidence": c.confidence,
+            "created_at": c.created_at.isoformat() if c.created_at else None,
+        }
+        for c in convs
+    ]

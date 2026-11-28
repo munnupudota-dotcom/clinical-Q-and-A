@@ -1,0 +1,165 @@
+/* src/components/EvidenceCard/EvidenceCard.module.css */
+.card {
+  position: relative;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  cursor: pointer;
+  transition: var(--transition);
+  overflow: hidden;
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: linear-gradient(180deg, var(--teal-400), var(--teal-600));
+  opacity: 0;
+  transition: opacity var(--duration-base);
+}
+.card:hover::before { opacity: 1; }
+
+.card:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  transform: translateX(2px);
+  box-shadow: var(--shadow-sm);
+}
+
+.card.compact { padding: var(--space-3); }
+
+/* ---------- Header ---------- */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.fileInfo {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+
+.fileIcon {
+  font-size: 22px;
+  flex-shrink: 0;
+}
+
+.fileDetails {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fileName {
+  font-size: var(--text-base);
+  font-weight: var(--font-semibold);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.fileMeta {
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  margin-top: 2px;
+}
+
+.actions {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.actionButton {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--text-tertiary);
+  background: transparent;
+  transition: var(--transition);
+}
+.actionButton:hover {
+  background: var(--bg-elevated);
+  color: var(--primary);
+}
+.copied { color: var(--success); }
+
+/* ---------- Content ---------- */
+.content { margin-bottom: var(--space-3); }
+
+.text {
+  font-size: var(--text-sm);
+  line-height: var(--leading-relaxed);
+  color: var(--text-secondary);
+  font-family: 'Georgia', 'Charter', serif;
+  font-style: italic;
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border);
+}
+
+.readMore {
+  color: var(--primary);
+  font-weight: var(--font-semibold);
+  font-style: normal;
+  cursor: pointer;
+  margin-left: 4px;
+}
+.readMore:hover { text-decoration: underline; }
+
+/* ---------- Highlights ---------- */
+.highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: var(--space-3);
+}
+
+.highlightTag {
+  padding: 3px 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: var(--text-xs);
+  font-weight: var(--font-medium);
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(13, 148, 136, 0.2);
+}
+
+/* ---------- Confidence indicator ---------- */
+.confidenceIndicator {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.confidenceBar {
+  flex: 1;
+  height: 4px;
+  background: var(--bg-subtle);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+
+.confidenceFill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  transition: width 800ms var(--ease-out);
+}
+
+.confidenceText {
+  font-size: var(--text-xs);
+  font-weight: var(--font-semibold);
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
